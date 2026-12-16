@@ -1,0 +1,69 @@
+name: Update copyright year
+
+on:
+  push:
+    branches:
+      - main
+  schedule:
+    - cron: '5 0 1 1 *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-copyright-year:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Update copyright years
+        run: |
+          export YEAR="$(date -u +%Y)"
+          python3 - <<'PY'
+          import os
+          import re
+          import subprocess
+
+          year = os.environ["YEAR"].encode("ascii")
+          pattern = re.compile(rb"(?i)(Copyright\s+\(c\)\s+)\d{4}(?:-\d{4})?")
+          paths = subprocess.check_output(
+              ["git", "ls-files", "-z"], text=False
+          ).split(b"\0")
+          changed = 0
+
+          for raw_path in paths:
+              if not raw_path:
+                  continue
+              path = os.fsdecode(raw_path)
+              try:
+                  with open(path, "rb") as source:
+                      original = source.read()
+              except OSError:
+                  continue
+
+              updated, count = pattern.subn(lambda match: match.group(1) + year, original)
+              if count and updated != original:
+                  with open(path, "wb") as target:
+                      target.write(updated)
+                  changed += count
+
+          if changed == 0:
+              print(f"Copyright notices already use {year}.")
+          else:
+              print(f"Updated {changed} copyright notice(s) to {year}.")
+          PY
+
+      - name: Commit updated copyright years
+        run: |
+          if git diff --quiet; then
+            echo "No copyright year changes to commit."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -u
+          git commit -m "chore: update copyright year to $(date -u +%Y)"
+          git push
