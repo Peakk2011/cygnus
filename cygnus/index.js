@@ -23,7 +23,8 @@ export {
     extractCalls,
     extractCssLinks,
     extractName,
-    strip
+    strip,
+    stripDirectives
 } from './lib/parse.js';
 
 export {

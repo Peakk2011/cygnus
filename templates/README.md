@@ -9,9 +9,11 @@ This folder contains the minimum files you need to start a Cygnus project.
 mkdir my-app && cd my-app
 npm init -y
 
-# 2. Install Cygnus and Vite
+# 2. Install Cygnus (npm installs a compatible Vite peer if needed)
 npm install @peakk/cygnus
-npm install -D vite
+
+# Or manage Vite explicitly (supported majors: 6, 7, and 8)
+# npm install -D vite@^8
 
 # 3. Copy the template files
 mkdir src

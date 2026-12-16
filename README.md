@@ -17,10 +17,11 @@ Cygnus is an **HTML preprocessor** (not a framework & not a PHP) that adds compo
 
 ```bash
 npm install @peakk/cygnus
-npm install -D vite
 ```
 
-> **Note:** Vite is a peer dependency. Cygnus will print a warning at startup if Vite is not installed.
+> **Note:** Vite 6, 7, or 8 already in your project will be reused. With npm 7 or newer,
+installing Cygnus also installs a compatible Vite peer if one is missing. To
+manage Vite explicitly, install a supported major, for example `npm install -D vite@^8`.
 
 ## Get Started
 
@@ -42,6 +43,12 @@ export default defineConfig({
     plugins: [cygnusPlugin()]
 });
 ```
+
+> **Note:** `root: 'src'` is the Vite project root, so the plugin uses that root directly by
+default. `@using` components are resolved recursively during HTML transformation
+in both dev and build; nested `@using` directives are supported up to 32 levels.
+Cycles and unsupported target selectors produce a Cygnus error overlay. Target
+selectors currently support a tag, `#id`, `.class`, or `[attribute]`.
 
 **2. Add scripts to your `package.json`:**
 

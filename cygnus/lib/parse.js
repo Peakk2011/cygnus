@@ -20,7 +20,7 @@ const INJECT_RE = /@using\s+["'](.+?)["']\s+from\s+(?:(\*[\p{L}_][\p{L}\p{M}\p{N
  * Regex to match @name() calls for document metadata.
  * Supports both single and double quotes.
  */
-const NAME_RE = /@name\(\s*["'](.+?)["']\s*(?:,\s*["'](.+?)["']\s*)?\)/;
+const NAME_RE = /@name\(\s*["'](.+?)["']\s*(?:,\s*["'](.+?)["']\s*)?\)/g;
 
 // Regex for stripping HTML boilerplate.
 const DOCTYPE_RE = /<!DOCTYPE\s+html>\s*/i;
@@ -139,9 +139,20 @@ const strip = (raw) => {
     };
 };
 
+/**
+ * Remove Cygnus directives from a fragment that does not have an <html> wrapper.
+ * @param {string} raw
+ * @returns {string}
+ */
+const stripDirectives = (raw) => raw
+    .replace(CSS_RE, '')
+    .replace(INJECT_RE, '')
+    .replace(NAME_RE, '');
+
 export {
     extractCalls,
     extractCssLinks,
     extractName,
-    strip
+    strip,
+    stripDirectives
 };

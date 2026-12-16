@@ -2,7 +2,7 @@
 
 import fs from 'fs';
 import path from 'path';
-import { interpolatePrimitives, extractVars, stripVars } from 'cygnus/lib/vars.js';
+import { interpolatePrimitives } from './vars.js';
 
 /**
  * Minimal toggle() function injected at build time.
@@ -58,8 +58,8 @@ const extractVarFromFile = (raw, varName, filePath) => {
  * @param {Map<string, {value: any, type: string}>} vars - Map of variable names to content
  * @returns {string} Inline script as HTML string
  */
-const buildScriptDev = (calls, getHtmlSrc = '', vars = new Map()) => {
-    if (!calls.length) return '';
+const buildScriptDev = (calls, getHtmlSrc = '', vars = new Map(), needsToggle = false) => {
+    if (!calls.length && !needsToggle) return '';
 
     const lines = calls.map((call) => {
         // Case 1: Normal file load
@@ -88,7 +88,7 @@ const buildScriptDev = (calls, getHtmlSrc = '', vars = new Map()) => {
     }).join('\n');
 
     return `  <script type="module">
-${getHtmlSrc}
+${calls.length || needsToggle ? getHtmlSrc : ''}
     document.addEventListener('DOMContentLoaded', async () => {
 ${lines}
     });
@@ -288,7 +288,8 @@ const rebuild = (content, lang, calls, opts = {}) => {
         const needsToggle = /\btoggle\s*\(/.test(interpolated);
         script = buildScriptBuild(calls, vars, fileDir, needsToggle);
     } else {
-        script = buildScriptDev(calls, opts.getHtmlSrc, vars);
+        const needsToggle = /\btoggle\s*\(/.test(interpolated);
+        script = buildScriptDev(calls, opts.getHtmlSrc, vars, needsToggle);
     }
 
     const head  = buildHead(opts.name);
