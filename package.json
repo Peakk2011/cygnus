@@ -19,10 +19,18 @@
     ],
     "keywords": [
         "html",
+        "html preprocessor",
+        "html components",
+        "reusable components",
+        "static html",
         "preprocessor",
         "components",
         "vite",
-        "cygnus html"
+        "cygnus html",
+        "vite plugin",
+        "frontend",
+        "make html self-reliant",
+        "cygnus"
     ],
     "author": "Peakk",
     "license": "MIT",
