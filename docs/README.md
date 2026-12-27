@@ -6,7 +6,7 @@
         <td align="left" valign="top">
             <strong style='font-size: 20px;'>Documentation</strong>
             <br>
-            <i style='font-size: 16px;'>"Cygnus Documentation"</i>
+            <i style='font-size: 16px;'>"Cygnus Developer Documentation Manuals"</i>
         </td>
     </tr>
 </table>
@@ -18,7 +18,7 @@
 ## Pages
 
 - [Getting Started](./getting-started.md) : Install and set up Cygnus.
-- [Syntax Reference](./syntax.md) : Learn directives, components, and variables
+- [Syntax Reference](./syntax.md) : Learn directives, components, variables, and `@when` event commands
 - [API Reference](./api.md) : Explore plugin and helper APIs
 - [Cygnus Purpose](./purpose-thai.md) : Purpose about Cygnus explained in Thai
 

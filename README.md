@@ -23,6 +23,7 @@ This HTML preprocessor somewhere between plain HTML and frameworks like vue or e
 - **Components**: Reuse HTML across pages.
 - **CSS**: Inject stylesheets directly.
 - **Variables**: Create reusable templates.
+- **Events**: Use `@when` to update HTML in response to DOM events.
 - **Native HTML**: No syntax changes.
 - **Vite**: Simple plugin integration.
 
@@ -44,6 +45,8 @@ export default defineConfig({
 ```
 
 See the [Documentation](./docs/README.md) for setup, syntax, and API reference.
+The [Syntax Reference](./docs/syntax.md#when-for-event-driven-updates) documents
+`@when`, including supported commands and current limitations.
 
 LICENSE : [MIT](./LICENSE.md)
 

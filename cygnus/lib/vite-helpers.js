@@ -3,10 +3,18 @@
 // plugin factory) so that consumer projects can build their own vite.config.js
 // without re-implementing the same code.
 
-import { readFileSync, writeFileSync, copyFileSync, mkdirSync, readdirSync } from 'fs';
+import { readFileSync, writeFileSync, copyFileSync, mkdirSync, readdirSync, existsSync } from 'fs';
 import { fileURLToPath } from 'url';
 import path from 'path';
-import { extractCalls, extractCssLinks, extractName, strip, stripDirectives } from './parse.js';
+import {
+    extractCalls,
+    extractWhenCalls,
+    extractCssLinks,
+    extractName,
+    stripWhen,
+    strip,
+    stripDirectives
+} from './parse.js';
 import { extractVars, stripVars, interpolatePrimitives } from './vars.js';
 import { rebuild } from './inject.js';
 import { buildErrorOverlay } from './error-overlay.js';
@@ -22,7 +30,7 @@ const getHtmlSrc = readFileSync(
 
 // Detect any Cygnus directive or variable declaration.
 // Covers: @using, @name, using(), name(), *name.create(), *name = value
-export const HAS_DECL_RE = /(?:@using|@name\s*\(|using\s*\(|name\s*\(|\*[\p{L}_][\p{L}\p{M}\p{N}_]*(\.create\(|\s*=\s*))/u;
+export const HAS_DECL_RE = /(?:@using|@when\s*\(|@name\s*\(|using\s*\(|name\s*\(|\*[\p{L}_][\p{L}\p{M}\p{N}_]*(\.create\(|\s*=\s*))/u;
 
 /**
  * Resolve a path requested relative to `baseDir` and guarantee the result
@@ -60,7 +68,10 @@ export const processCygnusHtml = (html, opts = {}) => {
         const fileDir = opts.fileDir || process.cwd();
         const rootDir = opts.rootDir || process.cwd();
         const filePath = opts.filePath || path.join(fileDir, 'index.html');
-        const content = resolveFileContent(html, filePath, rootDir, new Set(), 0);
+        const whenCalls = [];
+        const whenSources = new Set();
+        const content = resolveFileContent(html, filePath, rootDir, new Set(), 0, whenCalls, whenSources);
+        const compiledWhenCalls = compileWhenCalls(whenCalls, content, rootDir);
 
         return rebuild(content, document.lang, [], {
             getHtmlSrc,
@@ -68,7 +79,8 @@ export const processCygnusHtml = (html, opts = {}) => {
             vars,
             cssLinks,
             rootDir,
-            ...opts
+            ...opts,
+            whenCalls: compiledWhenCalls
         });
     } catch (err) {
         return buildErrorOverlay(err);
@@ -89,6 +101,58 @@ const parseAttributes = (source) => {
         attributes.set(match[1].toLowerCase(), match[2] ?? match[3] ?? match[4] ?? '');
     }
     return attributes;
+};
+
+const collectElementIds = (html, ids) => {
+    const tokenRe = /<!--[\s\S]*?-->|<![^>]*>|<\/?[a-z][\w:-]*(?:[^>"']|"[^"]*"|'[^']*')*>/gi;
+    let match;
+
+    // Performance Tuning
+
+    // while ((match = tokenRe.exec(html)) !== null) {
+    //     const token = match[0];
+    //     if (token.startsWith('<!--') || token.startsWith('<!') || /^<\//.test(token)) continue;
+
+    //     const tagMatch = token.match(/^<\s*([a-z][\w:-]*)/i);
+    //     if (!tagMatch) continue;
+    //     const attributes = parseAttributes(token.slice(tagMatch[0].length, token.length - 1));
+    //     if (attributes.has('id')) ids.add(attributes.get('id'));
+
+    //     const tagName = tagMatch[1].toLowerCase();
+    //     if (['script', 'style', 'textarea', 'title'].includes(tagName)) {
+    //         const closingRe = new RegExp(`<\\/\\s*${tagName}\\s*>`, 'ig');
+    //         closingRe.lastIndex = tokenRe.lastIndex;
+    //         const closingTag = closingRe.exec(html);
+    //         tokenRe.lastIndex = closingTag ? closingRe.lastIndex : html.length;
+    //     }
+    // }
+
+    for (match = tokenRe.exec(html); match !== null; match = tokenRe.exec(html)) {
+        const token = match[0];
+        const second = token.charCodeAt(1);
+
+        if (second === 33 /* ! */ || second === 47 /* / */) {
+            continue;
+        }
+
+        const tagMatch = token.match(/^<\s*([a-z][\w:-]*)/i);
+        
+        if (!tagMatch) {
+            continue;
+        }
+        
+        const attributes = parseAttributes(token.slice(tagMatch[0].length, token.length - 1));
+        
+        if (attributes.has('id')) ids.add(attributes.get('id'));
+
+        const tagName = tagMatch[1].toLowerCase();
+        if (tagName === 'script' || tagName === 'style' || tagName === 'textarea' || tagName === 'title') {
+            const closingRe = new RegExp(`<\\/\\s*${tagName}\\s*>`, 'ig');
+            closingRe.lastIndex = tokenRe.lastIndex;
+            const closingTag = closingRe.exec(html);
+            tokenRe.lastIndex = closingTag ? closingRe.lastIndex : html.length;
+        }
+    }
 };
 
 const selectorMatches = (selector, tagName, attributes) => {
@@ -168,7 +232,44 @@ const replaceSelectedContent = (html, selector, replacement) => {
     throw new Error(`cygnus: no element matches @using selector "${selector}"`);
 };
 
-const resolveFileContent = (raw, filePath, rootDir, stack, depth) => {
+const collectWhenSource = (raw, filePath, whenCalls, whenSources) => {
+    if (!whenCalls || !whenSources) {
+        return;
+    }
+
+    const absPath = path.resolve(filePath);
+    if (whenSources.has(absPath)) return;
+    whenSources.add(absPath);
+
+    const calls = extractWhenCalls(raw);
+    
+    if (!calls.length) {
+        return;
+    }
+
+    const { vars } = extractVars(raw);
+
+    // Length Caching
+
+    // for (const call of calls) {
+    //     whenCalls.push({
+    //         ...call,
+    //         filePath: absPath,
+    //         vars
+    //     });
+    // }
+
+    for (let i = 0, len = calls.length; i < len; i++) {
+        const call = calls[i];
+        whenCalls.push({
+            ...call,
+            filePath: absPath,
+            vars
+        });
+    }
+};
+
+const resolveFileContent = (raw, filePath, rootDir, stack, depth, whenCalls, whenSources) => {
     if (depth > MAX_COMPONENT_DEPTH) {
         throw new Error(`cygnus: component nesting exceeds ${MAX_COMPONENT_DEPTH} levels`);
     }
@@ -180,22 +281,23 @@ const resolveFileContent = (raw, filePath, rootDir, stack, depth) => {
 
     const nextStack = new Set(stack);
     nextStack.add(absPath);
+    collectWhenSource(raw, absPath, whenCalls, whenSources);
     const calls = extractCalls(raw);
     const { vars, ranges } = extractVars(raw);
     const cleaned = stripVars(raw, ranges);
     const content = /<html\b/i.test(cleaned)
-        ? strip(cleaned).content
+        ? strip(stripWhen(cleaned)).content
         : stripDirectives(cleaned).replace(/<!DOCTYPE\s+html>\s*/i, '').trim();
 
-    return resolveFragment(content, calls, vars, path.dirname(absPath), rootDir, nextStack, depth);
+    return resolveFragment(content, calls, vars, path.dirname(absPath), rootDir, nextStack, depth, whenCalls, whenSources);
 };
 
-const resolveFragment = (fragment, calls, vars, fileDir, rootDir, stack, depth) => {
+const resolveFragment = (fragment, calls, vars, fileDir, rootDir, stack, depth, whenCalls, whenSources) => {
     if (depth > MAX_COMPONENT_DEPTH) {
         throw new Error(`cygnus: component nesting exceeds ${MAX_COMPONENT_DEPTH} levels`);
     }
 
-    let content = interpolatePrimitives(fragment, vars);
+    let content = interpolatePrimitives(stripDirectives(fragment), vars);
 
     for (const call of calls) {
         let component;
@@ -203,30 +305,285 @@ const resolveFragment = (fragment, calls, vars, fileDir, rootDir, stack, depth) 
 
         if (call.src !== undefined) {
             componentPath = safeResolve(fileDir, call.src, rootDir);
-            component = resolveFileContent(readFileSync(componentPath, 'utf-8'), componentPath, rootDir, stack, depth + 1);
+            component = resolveFileContent(
+                readFileSync(componentPath, 'utf-8'),
+                componentPath,
+                rootDir,
+                stack,
+                depth + 1,
+                whenCalls,
+                whenSources
+            );
         } else if (call.file) {
             componentPath = safeResolve(fileDir, call.file, rootDir);
             const raw = readFileSync(componentPath, 'utf-8');
+            collectWhenSource(raw, componentPath, whenCalls, whenSources);
             const { vars: fileVars } = extractVars(raw);
             const entry = fileVars.get(call.varName);
+            
             if (!entry || entry.type !== 'html') {
                 throw new Error(`cygnus: *${call.varName}.create(...) not found in "${call.file}"`);
             }
+
             const childCalls = extractCalls(entry.value);
-            component = resolveFragment(entry.value, childCalls, fileVars, path.dirname(componentPath), rootDir, stack, depth + 1);
+
+            component = resolveFragment(
+                entry.value,
+                childCalls,
+                fileVars,
+                path.dirname(componentPath),
+                rootDir,
+                stack,
+                depth + 1,
+                whenCalls,
+                whenSources
+            );
         } else {
             const entry = vars.get(call.varName);
+            
             if (!entry || entry.type !== 'html') {
                 throw new Error(`cygnus: *${call.varName}.create(...) is not defined in this file`);
             }
+
             const childCalls = extractCalls(entry.value);
-            component = resolveFragment(entry.value, childCalls, vars, fileDir, rootDir, stack, depth + 1);
+
+            component = resolveFragment(
+                entry.value,
+                childCalls,
+                vars,
+                fileDir,
+                rootDir,
+                stack,
+                depth + 1,
+                whenCalls,
+                whenSources
+            );
         }
 
         content = replaceSelectedContent(content, call.sel, component);
     }
 
     return content;
+};
+
+const resolveRuntimeHtml = (html, filePath, vars, rootDir) => resolveFragment(
+    html,
+    extractCalls(html),
+    vars,
+    path.dirname(filePath),
+    rootDir,
+    new Set([path.resolve(filePath)]),
+    0,
+    [],
+    new Set()
+);
+
+// Create an HTML loader from a file with a cache that lasts only one compile time
+const createFileHtmlLoader = (rootDir) => {
+    const fileCache = new Map();
+    const htmlCache = new Map();
+
+    return (absPath, name, requestedFile) => {
+        const key = `${absPath}\0${name === null ? '' : name}`;
+        let html = htmlCache.get(key);
+        if (html !== undefined) return html;
+
+        let file = fileCache.get(absPath);
+        if (file === undefined) {
+            if (!existsSync(absPath)) {
+                throw new Error(`cygnus: file not found "${requestedFile}"`);
+            }
+            file = { raw: readFileSync(absPath, 'utf-8'), vars: null };
+            fileCache.set(absPath, file);
+        }
+
+        if (name === null) {
+            html = resolveFileContent(file.raw, absPath, rootDir, new Set(), 0, [], new Set());
+        } else {
+            if (file.vars === null) {
+                file.vars = extractVars(file.raw).vars;
+            }
+            const entry = file.vars.get(name);
+            if (!entry || entry.type !== 'html') {
+                throw new Error(`cygnus: *${name}.create(...) not found in "${requestedFile}"`);
+            }
+            html = resolveRuntimeHtml(entry.value, absPath, file.vars, rootDir);
+        }
+
+        htmlCache.set(key, html);
+        return html;
+    };
+};
+
+const compileWhenCalls = (calls, pageContent, rootDir) => {
+    const callCount = calls.length;
+    if (callCount === 0) return null;
+
+    const scopes = Object.create(null);
+    const scopeByFile = new Map();
+    const scopeRecords = [];
+    const callScopes = new Array(callCount);
+
+    for (let i = 0; i < callCount; i++) {
+        const call = calls[i];
+        let scope = scopeByFile.get(call.filePath);
+
+        if (scope === undefined) {
+            const scopeId = `scope${scopeRecords.length}`;
+            const initialVars = Object.create(null);
+
+            scope = {
+                id: scopeId,
+                vars: initialVars,
+                htmlNames: new Set(),
+                sourceVars: call.vars,
+                preparedNames: new Set(),
+                declaredNames: new Set(call.vars.keys()),
+                createNames: new Set()
+            };
+
+            scopeByFile.set(call.filePath, scope);
+            scopes[scopeId] = initialVars;
+            scopeRecords.push(scope);
+        }
+
+        call.scopeId = scope.id;
+        callScopes[i] = scope;
+    }
+
+    // *name.create(...)
+    for (let i = 0; i < callCount; i++) {
+        const scope = callScopes[i];
+        const source = calls[i].commands;
+
+        for (let j = 0, len = source.length; j < len; j++) {
+            const command = source[j];
+            if (command.type !== 'create') continue;
+
+            if (scope.declaredNames.has(command.name) || scope.createNames.has(command.name)) {
+                throw new Error('Variable names must be unique.');
+            }
+            if (extractWhenCalls(command.html).length !== 0) {
+                throw new Error('cygnus: @when directives cannot be nested in *name.create(...)');
+            }
+            scope.createNames.add(command.name);
+        }
+    }
+
+    const loadFileHtml = createFileHtmlLoader(rootDir);
+    let fileAlias = 0;
+
+    const prepareVariable = (scope, filePath, name, requireHtml) => {
+        const entry = scope.sourceVars.get(name);
+        if (!entry) return false;
+        if (requireHtml && entry.type !== 'html') return false;
+
+        if (!scope.preparedNames.has(name)) {
+            if (entry.type === 'html') {
+                scope.vars[name] = resolveRuntimeHtml(entry.value, filePath, scope.sourceVars, rootDir);
+                scope.htmlNames.add(name);
+            } else {
+                scope.vars[name] = String(entry.value);
+            }
+            scope.preparedNames.add(name);
+        }
+
+        return true;
+    };
+
+    const declareFileAlias = (scope, html) => {
+        let name;
+        do {
+            name = `__cygnus_file_${fileAlias++}`;
+        } while (scope.declaredNames.has(name) || Object.prototype.hasOwnProperty.call(scope.vars, name));
+
+        scope.vars[name] = html;
+        scope.htmlNames.add(name);
+        scope.declaredNames.add(name);
+        return name;
+    };
+
+    const resolveUsing = (scope, filePath, command) => {
+        let name = command.name;
+
+        if (command.file !== null || name === null) {
+            const absPath = safeResolve(path.dirname(filePath), command.file, rootDir);
+            name = declareFileAlias(scope, loadFileHtml(absPath, name, command.file));
+        } else if (!scope.createNames.has(name) && !prepareVariable(scope, filePath, name, true)) {
+            throw new Error(`cygnus: *${name} is not defined in this file`);
+        }
+
+        return { type: 'using', slot: command.slot.slice(1), name };
+    };
+
+    const rules = new Array(callCount);
+    const requiredSlots = [];
+
+    for (let i = 0; i < callCount; i++) {
+        const call = calls[i];
+        const scope = callScopes[i];
+        const source = call.commands;
+        const commands = new Array(source.length);
+
+        for (let j = 0, len = source.length; j < len; j++) {
+            const command = source[j];
+
+            switch (command.type) {
+                case 'using': {
+                    const compiled = resolveUsing(scope, call.filePath, command);
+                    requiredSlots.push(compiled.slot);
+                    commands[j] = compiled;
+                    break;
+                }
+
+                case 'disappear': {
+                    const slot = command.slot.slice(1);
+                    requiredSlots.push(slot);
+                    commands[j] = { type: 'disappear', slot };
+                    break;
+                }
+
+                case 'remove':
+                    if (!scope.createNames.has(command.name) &&
+                        !prepareVariable(scope, call.filePath, command.name, false)) {
+                        throw new Error(`cygnus: *${command.name} is not defined in this file`);
+                    }
+                    commands[j] = command;
+                    break;
+
+                default:
+                    commands[j] = command;
+            }
+        }
+
+        rules[i] = {
+            target: call.target,
+            event: call.event,
+            scope: call.scopeId,
+            commands
+        };
+    }
+
+    const sources = new Set([pageContent]);
+    for (let i = 0, len = scopeRecords.length; i < len; i++) {
+        const scope = scopeRecords[i];
+        for (const name of scope.htmlNames) {
+            sources.add(scope.vars[name]);
+        }
+    }
+
+    const availableIds = new Set();
+    for (const source of sources) {
+        collectElementIds(source, availableIds);
+    }
+
+    for (let i = 0, len = requiredSlots.length; i < len; i++) {
+        if (!availableIds.has(requiredSlots[i])) {
+            throw new Error(`cygnus: no element matches "#${requiredSlots[i]}"`);
+        }
+    }
+
+    return { scopes, rules };
 };
 
 /**

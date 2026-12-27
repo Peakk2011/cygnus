@@ -1,0 +1,28 @@
+*whenCard.create(<article class="when-card"><strong>It worked.</strong><span>This card was inserted by the @when click handler.</span></article>)
+
+@when("#when-show", "click", using("#when-slot", *whenCard))
+@when("#when-hide", "click", disappear("#when-slot"))
+
+    <p class="eyebrow">06 / RUNTIME</p>
+    <h2 id="runtime-title">Runtime</h2>
+    <p>Cygnus can generate event handlers from <code>@when</code> directives in your HTML. Click the button to insert a reusable variable, or hide it again. No event attributes or handwritten JavaScript are needed.</p>
+    <div class="when-demo">
+        <div class="when-demo__controls">
+            <button id="when-show" type="button">Show card</button>
+            <button id="when-hide" type="button">Hide card</button>
+        </div>
+        <div id="when-slot" class="when-demo__slot" aria-live="polite"></div>
+    </div>
+    <pre><code class="language-html">&#42;whenCard.create(&lt;article class="when-card"&gt;A reusable card&lt;/article&gt;)
+
+&#64;when("#when-show", "click", using("#when-slot", &#42;whenCard))
+&#64;when("#when-hide", "click", disappear("#when-slot"))
+
+&lt;button id="when-show"&gt;Show card&lt;/button&gt;
+&lt;button id="when-hide"&gt;Hide card&lt;/button&gt;
+&lt;div id="when-slot"&gt;&lt;/div&gt;</code></pre>
+    <p><code>using()</code> replaces a slot's content; <code>disappear()</code> empties it while keeping the variable reusable. Event delegation allows handlers to continue working when their trigger is inside dynamically inserted HTML.</p>
+    <h3><code>toggle()</code> helper</h3>
+    <p>Cygnus also provides <code>toggle(id, className)</code> for small class changes:</p>
+    <pre><code class="language-html">&lt;button onclick="toggle('notice')"&gt;Toggle notice&lt;/button&gt;
+&lt;p id="notice"&gt;Hello from Cygnus&lt;/p&gt;</code></pre>

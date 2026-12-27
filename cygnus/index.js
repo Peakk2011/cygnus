@@ -21,8 +21,10 @@ try {
 // Core pipeline helpers (low-level, used internally and by vite.config.js)
 export {
     extractCalls,
+    extractWhenCalls,
     extractCssLinks,
     extractName,
+    stripWhen,
     strip,
     stripDirectives
 } from './lib/parse.js';

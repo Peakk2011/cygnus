@@ -18,12 +18,11 @@
 
 <!-- body -->
 
-Cygnus exports a Vite plugin and lower-level helpers. Most projects only need
-`cygnusPlugin()`.
+Cygnus exports a vite plugin and some lower-level helpers so the most projects only need `cygnusPlugin()`
 
 ## Vite plugin
 
-Import the plugin in `vite.config.js`:
+Copy this code and paste into `vite.config.js`:
 
 ```js
 import { defineConfig } from 'vite';
@@ -41,7 +40,7 @@ export default defineConfig({
 
 ### `cygnusPlugin(options)`
 
-Creates the Cygnus Vite plugin.
+Makes the Vite plugin
 
 ```js
 cygnusPlugin({
@@ -50,22 +49,21 @@ cygnusPlugin({
 });
 ```
 
-Options:
+### Options
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `srcRoot` | `string` | `'.'` | Component root, relative to the Vite root. An absolute path is also allowed. |
-| `silent` | `boolean` | `false` | Hides copied CSS and folder messages. |
+| `srcRoot` | `string` | `'.'` | Where your components live at. Relative to the vite root then absolute path works too |
+| `silent` | `boolean` | `false` | Hide the copied CSS and folder messages |
 
-When Vite uses `root: 'src'`, the default `srcRoot: '.'` points to that folder.
-Set `srcRoot` only when your component root is a subfolder of the Vite root.
+Vite `root: 'src'` + default `srcRoot: '.'` points at `src`. only set `srcRoot` if your components are in a subfolder of the vite root
 
 ## HTML processing
+<!-- HTML Lookmaxxing -->
 
 ### `processCygnusHtml(html, options)`
 
-Processes one HTML string and returns an HTML string. If processing fails, it
-returns a Cygnus error page.
+Takes one html string, gives back one html string. if it fails, you get a cygnus error page back
 
 ```js
 import { readFileSync } from 'node:fs';
@@ -84,22 +82,20 @@ const output = processCygnusHtml(source, {
 });
 ```
 
-Options:
+### Options
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `isBuild` | `boolean` | `false` | Marks the call as a production build. |
-| `fileDir` | `string` | `process.cwd()` | Directory used to resolve relative paths. |
-| `filePath` | `string` | `fileDir/index.html` | Path used for resolving the current HTML file and component cycles. |
-| `rootDir` | `string` | `process.cwd()` | Root directory allowed for component and CSS paths. |
+| `isBuild` | `boolean` | `false` | says this is a production build |
+| `fileDir` | `string` | `process.cwd()` | folder used to resolve relative paths |
+| `filePath` | `string` | `fileDir/index.html` | path of the current html file. used to resolve it and catch component cycles |
+| `rootDir` | `string` | `process.cwd()` | root folder that component and css paths are allowed to be in |
 
-Pass the real `fileDir`, `filePath`, and `rootDir` when processing a page that
-uses files from disk.
+If the page uses files from disk, pass the real `fileDir`, `filePath` and `rootDir`
 
 ### `copyDirWithHtml(src, dest, isBuild, rootDir)`
 
-Copies a directory recursively. HTML files are processed by Cygnus. Other files
-are copied as they are.
+Copies a folder recursively. html files go through cygnus. everything else is copied as is.
 
 ```js
 import path from 'node:path';
@@ -111,12 +107,11 @@ const dest = path.resolve('dist');
 copyDirWithHtml(src, dest, true, src);
 ```
 
-`rootDir` is optional and defaults to `src`.
+`rootDir` is optional. defaults to `src`
 
 ### `safeResolve(baseDir, requestPath, rootDir)`
 
-Returns an absolute path resolved from `baseDir`. It throws an error if the
-resolved path is outside `rootDir`.
+Give back an absolute path from `baseDir`. throws if the path ends up outside `rootDir`.
 
 ```js
 import { safeResolve } from '@peakk/cygnus';
@@ -127,8 +122,7 @@ const file = safeResolve(projectRoot, './components/nav.html', projectRoot);
 
 ### `HAS_DECL_RE`
 
-A regular expression that can check whether an HTML string may contain Cygnus
-syntax:
+This is a regex, quick check for whether an html string might have cygnus syntax:
 
 ```js
 import { HAS_DECL_RE } from '@peakk/cygnus';
@@ -138,23 +132,25 @@ if (HAS_DECL_RE.test(html)) {
 }
 ```
 
-This is a quick check. Use `processCygnusHtml()` to process the page.
+Only a quick check. use `processCygnusHtml()` to actually process the page
 
-## Core helpers
+## core helpers
 
-Import these from `@peakk/cygnus` when you need to build a custom integration.
+import these from `@peakk/cygnus` when you build your own integration.
 
 ### HTML parser helpers
 
 | Function | Returns | Description |
 | --- | --- | --- |
-| `extractCalls(html)` | Array of call objects | Reads `@using` component directives before `<html>`. |
-| `extractCssLinks(html)` | Array of strings | Reads paths from `@using CSS`. |
-| `extractName(html)` | `{ title, favicon }` or `null` | Reads the first `@name()` directive. |
-| `strip(html)` | `{ content, lang }` | Removes the page wrapper and returns its content and `<html>` attributes. |
-| `stripDirectives(html)` | String | Removes Cygnus directives from a component fragment. |
+| `extractCalls(html)` | array of call objects | reads the `@using` component directives before `<html>` |
+| `extractWhenCalls(html)` | array of event-rule objects | parses `@when` targets, event names and ordered commands |
+| `extractCssLinks(html)` | array of strings | reads the paths from `@using CSS` |
+| `extractName(html)` | `{ title, favicon }` or `null` | reads the first `@name()` |
+| `stripWhen(html)` | string | masks `@when` directives. source positions stay the same. |
+| `strip(html)` | `{ content, lang }` | removes the page wrapper. gives back the content and the `<html>` attributes |
+| `stripDirectives(html)` | string | removes cygnus directives from a component fragment |
 
-`extractCalls()` returns an array with objects like these:
+`extractCalls()` gives back objects like these:
 
 ```js
 [
@@ -164,40 +160,71 @@ Import these from `@peakk/cygnus` when you need to build a custom integration.
 ]
 ```
 
-### Variable helpers
+`extractWhenCalls()` gives back objects with `target`, `event` and `commands`, + `start` and `end` offsets from the source
+
+- `target` is an id like `"#save"`
+- `event` is a string handed to the dom exactly as written
+- `commands` stay in source order
+
+It only checks syntax. `processCygnusHtml()` is the one that checks the slots and variables exist and resolves file paths
+
+Command Shapes :
+
+```js
+{ type: 'using', slot: '#view', name: 'card', file: null }
+{ type: 'using', slot: '#view', name: 'card', file: './components/card.html' }
+{ type: 'using', slot: '#view', name: null, file: './components/home.html' }
+{ type: 'disappear', slot: '#view' }
+{ type: 'remove', name: 'card' }
+{ type: 'create', name: 'toast', html: '<p>Copied</p>' }
+{ type: 'href', url: 'https://example.com', target: '_blank' }
+```
+
+the current parser doesn't accept `wait` or `copy`. it needs an element id and an explicit event string. `"document"` and `"window"` as targets don't work yet
+
+at runtime cygnus puts listeners on `document` and checks if the event came from the target or something inside it. so triggers inside inserted html still work. no inline attributes.
+
+- `using()` replaces what's in the slot.
+- `disappear()` clears the slot. the variable stays.
+- `remove()` deletes the variable and clears every slot showing it.
+- `href()` takes `https://`, `./` and `/` urls. `_blank` uses `noopener`.
+
+pages without `@when` don't get the runtime script.
+
+### variable helpers
 
 | Function | Returns | Description |
 | --- | --- | --- |
-| `extractVars(html)` | `{ vars, ranges }` | Reads variable declarations. `vars` is a `Map`; `ranges` marks declaration text in the source. |
-| `stripVars(html, ranges)` | String | Removes declarations using the ranges from `extractVars()`. |
-| `interpolatePrimitives(html, vars)` | String | Replaces variable references with their values. |
+| `extractVars(html)` | `{ vars, ranges }` | reads variable declarations. `vars` is a `Map`. `ranges` marks the declaration text in the source. |
+| `stripVars(html, ranges)` | string | removes declarations using the `ranges` from `extractVars()`. |
+| `interpolatePrimitives(html, vars)` | string | swaps variable references for their values. |
 
-`extractVars()` throws if it finds duplicate names or an unclosed `.create()`
-declaration.
+`extractVars()` throws on duplicate names or a `.create()` that never closes.
 
-### Output and error helpers
+### output and error helpers
 
-`rebuild(content, lang, calls, options)` builds a full HTML document. `lang` is
-the `<html>` attribute string, such as `lang="en"`. `calls` is an array of
-component call objects from `extractCalls()`.
+`rebuild(content, lang, calls, options)` builds a full html document.
 
-The `options` object can include:
+- `lang` is the `<html>` attribute string, like `lang="en"`
+- `calls` is the array from `extractCalls()`
+
+`options` can have:
 
 | Option | Type | Description |
 | --- | --- | --- |
-| `vars` | `Map` | Variables returned by `extractVars()`. |
-| `name` | `{ title, favicon }` or `null` | Page metadata returned by `extractName()`. |
-| `cssLinks` | `string[]` | Stylesheet paths returned by `extractCssLinks()`. |
-| `isBuild` | `boolean` | Uses build-time component loading when true. |
-| `fileDir` | `string` | Directory for relative component paths. |
-| `getHtmlSrc` | `string` | Runtime helper source used in development output. |
+| `vars` | `Map` | variables from `extractVars()`. |
+| `name` | `{ title, favicon }` or `null` | page title and favicon from `extractName()`. |
+| `cssLinks` | `string[]` | stylesheet paths from `extractCssLinks()`. |
+| `isBuild` | `boolean` | loads components at build time when true. |
+| `fileDir` | `string` | folder for relative component paths. |
+| `getHtmlSrc` | `string` | runtime helper source used in dev output. |
+| `whenCalls` | internal compiled rules | runtime rules and variable scopes made by `processCygnusHtml()`. |
 
-`buildErrorOverlay(error)` returns an HTML error page for an `Error`.
+`buildErrorOverlay(error)` gives back an html error page for an `Error`.
 
-## Browser helpers
+## browser helpers
 
-The `using` helper is also available as a package subpath. It fetches an HTML
-file and inserts it into a page element.
+`using` is also a package subpath. it fetches an html file and puts it into an element on the page.
 
 ```js
 import using, { toggle } from '@peakk/cygnus/lib/getHTML.js';
@@ -209,26 +236,19 @@ await using('#extra-content', '/components/extra.html', {
 toggle('menu', 'open');
 ```
 
-The first argument is a CSS selector. The second is the fetch path. The `mode`
-option can be `replace`, `append`, or `prepend`. The default is `replace`.
-Other options are:
+first arg is a css selector. second is the fetch path. options:
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `mode` | `string` | `'replace'` | Insert by replacing, appending, or prepending content. |
-| `onError` | `function` | `console.error` | Called when loading fails. The error is then thrown. |
-| `varName` | `string` | `null` | Load a named `*name.create(...)` fragment from the fetched file. |
+| `mode` | `string` | `'replace'` | `replace`, `append` or `prepend`. |
+| `onError` | `function` | `console.error` | called when loading fails. the error is thrown after. |
+| `varName` | `string` | `null` | loads a named `*name.create(...)` fragment from the fetched file. |
 
-The helper returns a promise for the target element. It is also available as
-`globalThis.using` after this module is loaded.
+returns a promise for the target element. also on `globalThis.using` after the module loads.
 
-Cygnus also provides `toggle(id, className)` from this module. It finds an
-element by ID or class name, without a dot, and toggles a CSS class. The default
-class is `active`.
+`toggle(id, className)` comes from the same module. finds an element by id or class name (no dot) and toggles a css class. default class is `active`.
 
-For installation and a working project example, see
-[Getting Started](./getting-started.md). For directive examples, see the
-[Syntax Reference](./syntax.md).
+for install and a working project, see [Getting Started](./getting-started.md). for directive examples, see the [Syntax Reference](./syntax.md).
 
 <hr>
 <br>
@@ -237,6 +257,7 @@ For installation and a working project example, see
 
 <table width="100%">
   <tr>
+    <!-- Pug (Jade) MOGGED by Peakk2011 -->
     <td><i>Made by Peakk2011</i></td>
     <td align="right">
       <img src="../assets/logo-peakk.png" width="60">

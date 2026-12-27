@@ -1,0 +1,39 @@
+Date : 2026-12-27 17:46:25
+Directory : /home/peakk/Desktop/Works/cygnus/cygnus/
+Total : 9 files,  2029 codes, 457 comments, 437 blanks, all 2923 lines
+
+Languages
++------------+------------+------------+------------+------------+------------+
+| language   | files      | code       | comment    | blank      | total      |
++------------+------------+------------+------------+------------+------------+
+| JavaScript |          7 |      1,655 |        431 |        362 |      2,448 |
+| PostCSS    |          1 |        313 |         20 |         59 |        392 |
+| HTML       |          1 |         61 |          6 |         16 |         83 |
++------------+------------+------------+------------+------------+------------+
+
+Directories
++----------------------------------------------------------------------+------------+------------+------------+------------+------------+
+| path                                                                 | files      | code       | comment    | blank      | total      |
++----------------------------------------------------------------------+------------+------------+------------+------------+------------+
+| .                                                                    |          9 |      2,029 |        457 |        437 |      2,923 |
+| . (Files)                                                            |          1 |         35 |          7 |          6 |         48 |
+| lib                                                                  |          8 |      1,994 |        450 |        431 |      2,875 |
+| lib (Files)                                                          |          6 |      1,620 |        424 |        356 |      2,400 |
+| lib/error                                                            |          2 |        374 |         26 |         75 |        475 |
++----------------------------------------------------------------------+------------+------------+------------+------------+------------+
+
+Files
++----------------------------------------------------------------------+------------+------------+------------+------------+------------+
+| filename                                                             | language   | code       | comment    | blank      | total      |
++----------------------------------------------------------------------+------------+------------+------------+------------+------------+
+| /home/peakk/Desktop/Works/cygnus/cygnus/index.js                     | JavaScript |         35 |          7 |          6 |         48 |
+| /home/peakk/Desktop/Works/cygnus/cygnus/lib/error-overlay.js         | JavaScript |         97 |         36 |         23 |        156 |
+| /home/peakk/Desktop/Works/cygnus/cygnus/lib/error/error-overlay.css  | PostCSS    |        313 |         20 |         59 |        392 |
+| /home/peakk/Desktop/Works/cygnus/cygnus/lib/error/error-overlay.html | HTML       |         61 |          6 |         16 |         83 |
+| /home/peakk/Desktop/Works/cygnus/cygnus/lib/getHTML.js               | JavaScript |        160 |         72 |         55 |        287 |
+| /home/peakk/Desktop/Works/cygnus/cygnus/lib/inject.js                | JavaScript |        258 |         83 |         53 |        394 |
+| /home/peakk/Desktop/Works/cygnus/cygnus/lib/parse.js                 | JavaScript |        316 |         64 |         58 |        438 |
+| /home/peakk/Desktop/Works/cygnus/cygnus/lib/vars.js                  | JavaScript |        203 |         91 |         54 |        348 |
+| /home/peakk/Desktop/Works/cygnus/cygnus/lib/vite-helpers.js          | JavaScript |        586 |         78 |        113 |        777 |
+| Total                                                                |            |      2,029 |        457 |        437 |      2,923 |
++----------------------------------------------------------------------+------------+------------+------------+------------+------------+

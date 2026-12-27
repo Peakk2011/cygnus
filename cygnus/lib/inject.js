@@ -15,6 +15,79 @@ const toggle = (id, cls = 'active') => {
 };
 `;
 
+const buildWhenRuntime = (whenCalls = null) => {
+    if (!whenCalls?.rules?.length) return '';
+
+    const data = JSON.stringify(whenCalls).replace(/</g, '\\u003c');
+    return `  <script>
+  (() => {
+    const config = ${data};
+    const scopes = Object.create(null);
+    for (const [name, variables] of Object.entries(config.scopes)) {
+      scopes[name] = Object.assign(Object.create(null), variables);
+    }
+    const slots = new Map();
+    const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+    const forgetContainedSlots = element => {
+      for (const slot of [...slots.keys()]) {
+        const current = document.getElementById(slot);
+        if (!current || current === element || element.contains(current)) slots.delete(slot);
+      }
+    };
+
+    const run = (scope, commands) => {
+      for (const command of commands) {
+        if (command.type === 'using') {
+          const element = document.getElementById(command.slot);
+          if (!element) throw new Error(\`@when: no element matches "\${command.slot}"\`);
+          if (!has(scope, command.name)) throw new Error(\`@when: *\${command.name} is not defined\`);
+          forgetContainedSlots(element);
+          element.innerHTML = scope[command.name];
+          slots.set(command.slot, { scope, name: command.name });
+        } else if (command.type === 'disappear') {
+          const element = document.getElementById(command.slot);
+          if (!element) throw new Error(\`@when: no element matches "\${command.slot}"\`);
+          forgetContainedSlots(element);
+          element.replaceChildren();
+        } else if (command.type === 'remove') {
+          if (!has(scope, command.name)) throw new Error(\`@when: *\${command.name} is not defined\`);
+          delete scope[command.name];
+          for (const [slot, current] of [...slots]) {
+            if (current.scope === scope && current.name === command.name) {
+              const element = document.getElementById(slot);
+              if (element) {
+                forgetContainedSlots(element);
+                element.replaceChildren();
+              } else {
+                slots.delete(slot);
+              }
+            }
+          }
+        } else if (command.type === 'create') {
+          if (has(scope, command.name)) throw new Error('Variable names must be unique.');
+          scope[command.name] = command.html;
+        } else if (command.type === 'href') {
+          if (command.target === '_blank') {
+            window.open(command.url, '_blank', 'noopener');
+          } else {
+            window.location.assign(command.url);
+          }
+        }
+      }
+    };
+
+    for (const rule of config.rules) {
+      document.addEventListener(rule.event, event => {
+        const target = document.getElementById(rule.target.slice(1));
+        if (target && event.target instanceof Node && target.contains(event.target)) {
+          run(scopes[rule.scope], rule.commands);
+        }
+      }, true);
+    }
+  })();
+  </script>`;
+};
+
 /**
  * Extract *varName.create(...) content from a raw file string at build time.
  *
@@ -58,8 +131,8 @@ const extractVarFromFile = (raw, varName, filePath) => {
  * @param {Map<string, {value: any, type: string}>} vars - Map of variable names to content
  * @returns {string} Inline script as HTML string
  */
-const buildScriptDev = (calls, getHtmlSrc = '', vars = new Map(), needsToggle = false) => {
-    if (!calls.length && !needsToggle) return '';
+const buildScriptDev = (calls, getHtmlSrc = '', vars = new Map(), needsToggle = false, whenCalls = []) => {
+    if (!calls.length && !needsToggle && !whenCalls?.rules?.length) return '';
 
     const lines = calls.map((call) => {
         // Case 1: Normal file load
@@ -87,12 +160,15 @@ const buildScriptDev = (calls, getHtmlSrc = '', vars = new Map(), needsToggle = 
         return `    await using('${call.sel}', '${call.file}', { varName: '${call.varName}' });`;
     }).join('\n');
 
-    return `  <script type="module">
-${calls.length || needsToggle ? getHtmlSrc : ''}
+    const usingScript = calls.length || needsToggle
+        ? `  <script type="module">
+${getHtmlSrc}
     document.addEventListener('DOMContentLoaded', async () => {
 ${lines}
     });
-  </script>`;
+  </script>`
+        : '';
+    return [usingScript, buildWhenRuntime(whenCalls)].filter(Boolean).join('\n');
 };
 
 /**
@@ -104,8 +180,8 @@ ${lines}
  * @param {boolean} needsToggle - Whether toggle() is referenced in content
  * @returns {string} Inline script tag or empty string
  */
-const buildScriptBuild = (calls, vars, fileDir, needsToggle) => {
-    if (!calls.length && !needsToggle) return '';
+const buildScriptBuild = (calls, vars, fileDir, needsToggle, whenCalls = []) => {
+    if (!calls.length && !needsToggle && !whenCalls?.rules?.length) return '';
 
     const lines = calls.map((call) => {
         // Case 1: Normal file load → read and inline at compile time
@@ -165,7 +241,10 @@ const buildScriptBuild = (calls, vars, fileDir, needsToggle) => {
         ? `  document.addEventListener('DOMContentLoaded', () => {\n${lines}\n  });`
         : '';
 
-    return `  <script>\n${togglePart}${bodyPart}\n  </script>`;
+    const usingScript = calls.length || needsToggle
+        ? `  <script>\n${togglePart}${bodyPart}\n  </script>`
+        : '';
+    return [usingScript, buildWhenRuntime(whenCalls)].filter(Boolean).join('\n');
 };
 
 /**
@@ -295,10 +374,10 @@ const rebuild = (content, lang, calls, opts = {}) => {
 
     if (isBuild) {
         const needsToggle = /\btoggle\s*\(/.test(interpolated);
-        script = buildScriptBuild(calls, vars, fileDir, needsToggle);
+        script = buildScriptBuild(calls, vars, fileDir, needsToggle, opts.whenCalls);
     } else {
         const needsToggle = /\btoggle\s*\(/.test(interpolated);
-        script = buildScriptDev(calls, opts.getHtmlSrc, vars, needsToggle);
+        script = buildScriptDev(calls, opts.getHtmlSrc, vars, needsToggle, opts.whenCalls);
     }
 
     const head  = buildHead(opts.name);

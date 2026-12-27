@@ -1,0 +1,11 @@
+"filename", "language", "JavaScript", "HTML", "PostCSS", "comment", "blank", "total"
+"/home/peakk/Desktop/Works/cygnus/cygnus/index.js", "JavaScript", 35, 0, 0, 7, 6, 48
+"/home/peakk/Desktop/Works/cygnus/cygnus/lib/error-overlay.js", "JavaScript", 97, 0, 0, 36, 23, 156
+"/home/peakk/Desktop/Works/cygnus/cygnus/lib/error/error-overlay.css", "PostCSS", 0, 0, 313, 20, 59, 392
+"/home/peakk/Desktop/Works/cygnus/cygnus/lib/error/error-overlay.html", "HTML", 0, 61, 0, 6, 16, 83
+"/home/peakk/Desktop/Works/cygnus/cygnus/lib/getHTML.js", "JavaScript", 160, 0, 0, 72, 55, 287
+"/home/peakk/Desktop/Works/cygnus/cygnus/lib/inject.js", "JavaScript", 258, 0, 0, 83, 53, 394
+"/home/peakk/Desktop/Works/cygnus/cygnus/lib/parse.js", "JavaScript", 316, 0, 0, 64, 58, 438
+"/home/peakk/Desktop/Works/cygnus/cygnus/lib/vars.js", "JavaScript", 203, 0, 0, 91, 54, 348
+"/home/peakk/Desktop/Works/cygnus/cygnus/lib/vite-helpers.js", "JavaScript", 586, 0, 0, 78, 113, 777
+"Total", "-", 1655, 61, 313, 457, 437, 2923

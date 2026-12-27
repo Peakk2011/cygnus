@@ -142,7 +142,7 @@ Vite writes the production site to `dist/`.
 ## Next steps
 
 - Continue with the [Syntax Reference](./syntax.md) to learn about directives,
-  components, and variables.
+  components, variables, and event-driven `@when` commands.
 - See the [API Reference](./api.md) for the plugin and exported helpers.
 
 <hr>
