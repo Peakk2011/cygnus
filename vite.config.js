@@ -2,9 +2,9 @@ import { defineConfig } from 'vite';
 import { cygnusPlugin } from './cygnus/lib/vite-helpers.js';
 
 export default defineConfig({
-    root: 'src',
+    root: './docs/web',
     build: {
-        outDir: '../../dist',
+        outDir: '../../../dist',
         emptyOutDir: true
     },
     server: {

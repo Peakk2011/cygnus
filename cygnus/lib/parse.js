@@ -96,7 +96,9 @@ const extractCssLinks = (raw) => {
  */
 const extractName = (raw) => {
     const beforeHtml = raw.split(/<html/i)[0];
-    const match = beforeHtml.match(NAME_RE);
+    NAME_RE.lastIndex = 0;
+    const match = NAME_RE.exec(beforeHtml);
+    NAME_RE.lastIndex = 0;
 
     if (!match) return null;
 

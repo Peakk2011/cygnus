@@ -233,10 +233,10 @@ const injectScript = (html, script) => {
     if (!script) return html;
 
     if (html.includes('</head>')) {
-        return html.replace('</head>', `${script}\n  </head>`);
+        return html.replace('</head>', () => `${script}\n  </head>`);
     }
 
-    return html.replace('<body>', `<body>\n${script}`);
+    return html.replace('<body>', () => `<body>\n${script}`);
 };
 
 /**
@@ -244,9 +244,10 @@ const injectScript = (html, script) => {
  *
  * @param {string} html - HTML content string
  * @param {string} head - Head block to inject
+ * @param {Object|null} name - @name() configuration
  * @returns {string} Modified HTML with injected head
  */
-const injectHead = (html, head) => {
+const injectHead = (html, head, name) => {
     if (!head) {
         // There is no `@name()`, but a charset must always be present.
         if (!html.includes('<head')) {
@@ -254,7 +255,15 @@ const injectHead = (html, head) => {
         }
         return html;
     }
-    if (html.includes('<head')) return html;
+    if (/<head\b/i.test(html)) {
+        // An explicit head takes precedence, but @name() supplies a title when
+        // the author has not written one in that head.
+        const explicitHead = html.match(/<head\b[^>]*>([\s\S]*?)<\/head\s*>/i);
+        if (name?.title && explicitHead && !/<title\b[^>]*>/i.test(explicitHead[1])) {
+            return html.replace(/<head\b[^>]*>/i, match => `${match}\n    <title>${name.title}</title>`);
+        }
+        return html;
+    }
 
     return html.replace('<body', `${head}\n  <body`);
 };
@@ -295,7 +304,7 @@ const rebuild = (content, lang, calls, opts = {}) => {
     const head  = buildHead(opts.name);
     const links = buildCssLinks(opts.cssLinks);
 
-    let out = injectHead(interpolated, head);
+    let out = injectHead(interpolated, head, opts.name);
     out = injectCssLinks(out, links);
     out = injectScript(out, script);
 
