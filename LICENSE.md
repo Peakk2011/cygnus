@@ -1,6 +1,6 @@
 MIT License
 
-Copyright (c) 2026 Peakk2011
+Copyright (c) 2027 Peakk2011
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
